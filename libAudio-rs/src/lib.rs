@@ -4,6 +4,7 @@
 #![allow(non_snake_case)]
 
 use bindings::audioDefaultLevel;
+use callisto as _;
 
 pub mod audioFile;
 mod bindings;

@@ -165,7 +165,7 @@ fn main()
 fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 {
 	// Output link libraries needed to make things happy and work
-	println!("cargo::rustc-link-lib=static=Audio");
+	println!("cargo::rustc-link-lib=static=AudioCxx");
 	println!("cargo::rustc-link-lib=static=substrate");
 	match targetOS
 	{

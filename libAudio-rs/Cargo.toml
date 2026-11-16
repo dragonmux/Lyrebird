@@ -17,3 +17,4 @@ meson-next = "1.2.3"
 
 [dependencies]
 color-eyre = "0.6.3"
+callisto = { path = "clib" }
