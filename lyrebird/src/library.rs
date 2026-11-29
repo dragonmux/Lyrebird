@@ -216,6 +216,11 @@ impl MusicLibrary
 			// If the entry is a directory
 			if path.is_dir()
 			{
+				// If this is a dir symlink, skip over it so we don't wind up in circular loops
+				if path.is_symlink()
+				{
+					continue;
+				}
 				// Turn this directory into an entry in the dirs map and run discovery for it
 				let directoryID = Self::addDirectory(library, Some(currentDirectory), &path)?;
 				Self::discoverDirectory(library, directoryID, cancellation)?;
