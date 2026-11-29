@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use color_eyre::eyre::Result;
 use libAudio::audioFile::AudioFile;
+use serde::{Deserialize, Serialize};
 
 use crate::library::MusicLibrary;
 
@@ -13,7 +14,7 @@ use crate::library::MusicLibrary;
 pub struct Track
 {
 	/// Unique 64-bit identifier for the track
-	id: u64,
+	id: TrackID,
 	/// Path to the file holding this track
 	fileName: PathBuf,
 	/// Total length of the track in seconds
@@ -26,7 +27,7 @@ pub struct Track
 	album: Option<AlbumID>
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 /// Unique strongly typed identifier for a track
 pub struct TrackID(u64);
 
@@ -37,7 +38,7 @@ pub struct Artist
 	tracks: Vec<TrackID>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 /// Unique strongly typed identifier for an artist
 pub struct ArtistID(u64);
 
@@ -48,14 +49,14 @@ pub struct Album
 	tracks: Vec<TrackID>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 /// Unique strongly typed identifier for an album
 pub struct AlbumID(u64);
 
 impl Track
 {
 	/// Create a new Track from an AudioFile with a given ID
-	pub fn new(file: AudioFile, trackID: u64, library: &mut MusicLibrary) -> Result<Self>
+	pub fn new(file: AudioFile, trackID: TrackID, library: &mut MusicLibrary) -> Result<Self>
 	{
 		// Extract the file's metadata
 		let fileInfo = file.fileInfo();
@@ -105,7 +106,7 @@ impl Track
 
 	pub fn fromCache
 	(
-		trackID: u64,
+		trackID: TrackID,
 		fileName: PathBuf,
 		totalLength: u64,
 		title: String,
@@ -126,7 +127,7 @@ impl Track
 
 	pub fn id(&self) -> TrackID
 	{
-		TrackID(self.id)
+		self.id
 	}
 
 	pub fn fileName(&self) -> Cow<'_, str>
@@ -160,11 +161,49 @@ impl Track
 	}
 }
 
+impl TrackID
+{
+	pub fn new(id: u64) -> Self
+	{
+		Self(id)
+	}
+
+	pub fn next(&self) -> Self
+	{
+		Self(self.0 + 1)
+	}
+
+	/// Get the current track ID as a new object, and increment the one we hold.
+	/// Works similiarly to Atomic's fetch_add()
+	pub fn fetch_inc(&mut self) -> Self
+	{
+		let id = self.0;
+		self.0 += 1;
+		Self(id)
+	}
+}
+
+impl Default for TrackID
+{
+	fn default() -> Self
+	{
+		Self(0)
+	}
+}
+
 impl From<TrackID> for u64
 {
 	fn from(id: TrackID) -> Self
 	{
 		id.0
+	}
+}
+
+impl Display for TrackID
+{
+	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+	{
+		self.0.fmt(fmt)
 	}
 }
 
@@ -192,14 +231,6 @@ impl Artist
 	pub fn tracks(&self) -> &[TrackID]
 	{
 		&self.tracks
-	}
-}
-
-impl Display for TrackID
-{
-	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
-	{
-		self.0.fmt(fmt)
 	}
 }
 

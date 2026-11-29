@@ -24,9 +24,9 @@ pub struct MusicLibrary
 pub struct Directory
 {
 	/// Unique 64-bit identifier for the directory
-	pub(self) id: u64,
+	pub(self) id: DirectoryID,
 	/// ID of the parent directory (0 if this is the root, which also makes `id` 0)
-	pub(self) parentID: u64,
+	pub(self) parentID: DirectoryID,
 	/// Name of this specific directory to add to the end of the parent directory's path
 	pub(self) name: String,
 }
@@ -35,9 +35,9 @@ pub struct Directory
 pub struct Track
 {
 	/// Unique 64-bit identifier for the track
-	id: u64,
+	id: TrackID,
 	/// Directory this track is found in
-	directoryID: u64,
+	directoryID: DirectoryID,
 	/// File name for this track to glue to the end of the directory path
 	fileName: String,
 	/// Total length of the track in seconds (from its metadata)
@@ -45,16 +45,16 @@ pub struct Track
 	/// Title of the track (from its metadata)
 	title: String,
 	/// ID of the artist for the track (if there is one)
-	artist: Option<u64>,
+	artist: Option<ArtistID>,
 	/// ID of the album for the track (if there is one)
-	album: Option<u64>,
+	album: Option<AlbumID>,
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct Artist
 {
 	/// Unique 64-bit identifier for the artist
-	pub(self) id: u64,
+	pub(self) id: ArtistID,
 	/// Name of the artist
 	pub(self) name: String,
 }
@@ -63,7 +63,7 @@ pub struct Artist
 pub struct Album
 {
 	/// Unique 64-bit identifier for the album
-	pub(self) id: u64,
+	pub(self) id: AlbumID,
 	/// Name of the album
 	pub(self) name: String,
 }
@@ -74,7 +74,7 @@ pub struct LibraryMaps
 	pub tracks: BTreeMap<TrackID, track::Track>,
 	pub artists: BTreeMap<ArtistID, track::Artist>,
 	pub albums: BTreeMap<AlbumID, track::Album>,
-	pub nextTrackID: Option<u64>,
+	pub nextTrackID: Option<TrackID>,
 }
 
 impl MusicLibrary
@@ -175,7 +175,7 @@ impl Artist
 			// Map the artist back to an ID and a name and add the resulting Artist object to the list
 			artists.push(Artist
 			{
-				id: artistID.into(),
+				id: *artistID,
 				name: artist.name().into(),
 			});
 		}
@@ -194,7 +194,7 @@ impl Album
 			// Map the album back to an ID and a name and add the resulting Album object to the list
 			albums.push(Album
 			{
-				id: albumID.into(),
+				id: *albumID,
 				name: album.name().into(),
 			});
 		}
@@ -209,16 +209,16 @@ fn map_directories(dirs: Vec<Directory>) -> Result<BTreeMap<DirectoryID, library
 	for dir in dirs
 	{
 		// Make sure the directory's ID doesn't already exist
-		if result.contains_key(&DirectoryID::new(dir.id))
+		if result.contains_key(&dir.id)
 		{
 			return Err(eyre!("Library cache contains duplicated directory entry"));
 		}
 
 		// If the directory is the root directory, make sure it has the right parent value and is a valid path
-		let path = if dir.id == 0
+		let path = if dir.id == DirectoryID::new(0)
 		{
 			let path = PathBuf::from(&dir.name);
-			if dir.parentID != 0 || !path.exists()
+			if dir.parentID != DirectoryID::new(0) || !path.exists()
 			{
 				return Err(eyre!("Library cache contains invalid root directory"));
 			}
@@ -227,7 +227,7 @@ fn map_directories(dirs: Vec<Directory>) -> Result<BTreeMap<DirectoryID, library
 		else
 		{
 			// Reconstitute the path for this directory
-			let parent = result.get(&DirectoryID::new(dir.parentID))
+			let parent = result.get(&dir.parentID)
 				.ok_or_eyre("Library cache contains an invalid directory entry")?;
 			parent.path().join(&dir.name)
 		};
@@ -236,11 +236,11 @@ fn map_directories(dirs: Vec<Directory>) -> Result<BTreeMap<DirectoryID, library
 		let directory = library::Directory::from_path(dir.id, &path);
 		result.insert(directory.id(), directory);
 		// Add the new directory into the parent one if it's not the root directory
-		if dir.id != 0
+		if dir.id != DirectoryID::new(0)
 		{
-			result.get_mut(&DirectoryID::new(dir.parentID))
+			result.get_mut(&dir.parentID)
 				.expect("Directory entry lookup failure")
-				.addSubdir(DirectoryID::new(dir.id));
+				.addSubdir(dir.id);
 		}
 	}
 
@@ -254,13 +254,13 @@ fn map_artists(artists: Vec<Artist>) -> Result<BTreeMap<ArtistID, track::Artist>
 	for artist in artists
 	{
 		// Make sure the artist's ID doesn't already exist
-		if result.contains_key(&ArtistID::new(artist.id))
+		if result.contains_key(&artist.id)
 		{
 			return Err(eyre!("Library cache contains duplicated artist entry"));
 		}
 
 		// Transmute the artist into a library oen
-		result.insert(ArtistID::new(artist.id), track::Artist::new(&artist.name));
+		result.insert(artist.id, track::Artist::new(&artist.name));
 	}
 
 	Ok(result)
@@ -273,13 +273,13 @@ fn map_albums(albums: Vec<Album>) -> Result<BTreeMap<AlbumID, track::Album>>
 	for album in albums
 	{
 		// Make sure the album's ID doesn't already exist
-		if result.contains_key(&AlbumID::new(album.id))
+		if result.contains_key(&album.id)
 		{
 			return Err(eyre!("Library cache contains duplicated album entry"));
 		}
 
 		// Transmute the album into a library oen
-		result.insert(AlbumID::new(album.id), track::Album::new(&album.name));
+		result.insert(album.id, track::Album::new(&album.name));
 	}
 
 	Ok(result)
@@ -304,21 +304,21 @@ impl TryFrom<MusicLibrary> for LibraryMaps
 		for track in &library.tracks
 		{
 			// Look up the artist if this track has one
-			let artistID = track.artist.map(ArtistID::new);
+			let artistID = track.artist;
 			let artist = artistID.and_then(|id| artists.get_mut(&id));
 			if artistID.is_some() && artist.is_none()
 			{
 				return Err(eyre!("Library cache contains track with invalid artist ID"));
 			}
 			// Look up the album if this track has one
-			let albumID = track.album.map(AlbumID::new);
+			let albumID = track.album;
 			let album = albumID.and_then(|id| albums.get_mut(&id));
 			if albumID.is_some() && album.is_none()
 			{
 				return Err(eyre!("Library cache contains track with invalid album ID"));
 			}
 			// Look up the containing directory for the track
-			let dir = dirs.get_mut(&DirectoryID::new(track.directoryID))
+			let dir = dirs.get_mut(&track.directoryID)
 				.ok_or_eyre("Library cache contains track with invalid directory ID")?;
 			let fileName = dir.path().join(&track.fileName);
 			if !fileName.exists()
@@ -351,7 +351,7 @@ impl TryFrom<MusicLibrary> for LibraryMaps
 			tracks,
 			artists,
 			albums,
-			nextTrackID: lastTrackID.map(|id| id + 1),
+			nextTrackID: lastTrackID.map(|id| id.next()),
 		})
 	}
 }

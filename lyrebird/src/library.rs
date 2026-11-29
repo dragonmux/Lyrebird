@@ -7,6 +7,7 @@ use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use color_eyre::eyre::{self, Result, eyre};
 use libAudio::audioFile::AudioFile;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
 
@@ -32,14 +33,14 @@ pub struct MusicLibrary
 	albums: BTreeMap<AlbumID, Album>,
 
 	nextDirectoryID: AtomicU64,
-	nextTrackID: AtomicU64,
+	nextTrackID: TrackID,
 }
 
 /// Represents a directory in a music library
 pub struct Directory
 {
 	/// Unique 64-bit identifier for the directory
-	id: u64,
+	id: DirectoryID,
 	/// Filesystem path for this directory
 	path: PathBuf,
 	/// List of directories this directory immediately contains
@@ -48,7 +49,7 @@ pub struct Directory
 	tracks: Vec<TrackID>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct DirectoryID(u64);
 
 trait Lockable<T>
@@ -72,7 +73,7 @@ impl MusicLibrary
 			albums: BTreeMap::new(),
 
 			nextDirectoryID: AtomicU64::default(),
-			nextTrackID: AtomicU64::default(),
+			nextTrackID: TrackID::default(),
 		}
 	}
 
@@ -124,7 +125,7 @@ impl MusicLibrary
 		self.albums = maps.albums;
 
 		// Update the next track ID value to the one for the loaded library
-		self.nextTrackID.store(maps.nextTrackID.unwrap_or_default(), Ordering::Release);
+		self.nextTrackID = maps.nextTrackID.unwrap_or_default();
 
 		Ok(())
 	}
@@ -144,7 +145,7 @@ impl MusicLibrary
 				library.albums = BTreeMap::new();
 				// Reset the next directory and track IDs back to 0
 				library.nextDirectoryID.store(0, Ordering::Release);
-				library.nextTrackID.store(0, Ordering::Release);
+				library.nextTrackID = TrackID::default();
 				info!("Running discovery in {}", library.basePath.display());
 				library.basePath.clone()
 			},
@@ -241,7 +242,7 @@ impl MusicLibrary
 				let mut library = library.writeLock()?;
 
 				// Convert the file into a track and insert it into the available track list
-				let trackID = library.nextTrackID.fetch_add(1, Ordering::AcqRel);
+				let trackID = library.nextTrackID.fetch_inc();
 				let track = Track::new(file, trackID, &mut library)?;
 				// Add the track to its containing directory while we still can
 				let directory = library.mutDirectoryFor(currentDirectory);
@@ -264,7 +265,7 @@ impl MusicLibrary
 		// Grab a lock on the library to add the directory entry with
 		let mut library = library.writeLock()?;
 		// Extract the ID this new directory will have
-		let directoryID = library.nextDirectoryID.fetch_add(1, Ordering::AcqRel);
+		let directoryID = DirectoryID(library.nextDirectoryID.fetch_add(1, Ordering::AcqRel));
 		// Make the directory object and insert it
 		let directory = Directory::from_path(directoryID, path);
 		let directoryID = directory.id();
@@ -449,7 +450,7 @@ impl Lockable<MusicLibrary> for RwLock<MusicLibrary>
 
 impl Directory
 {
-	pub fn from_path(id: u64, path: &Path) -> Self
+	pub fn from_path(id: DirectoryID, path: &Path) -> Self
 	{
 		Self
 		{
@@ -462,7 +463,7 @@ impl Directory
 
 	pub fn id(&self) -> DirectoryID
 	{
-		DirectoryID(self.id)
+		self.id
 	}
 
 	pub fn addSubdir(&mut self, directoryID: DirectoryID)
