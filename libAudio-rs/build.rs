@@ -182,7 +182,7 @@ fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 		_ => println!("cargo::rustc-link-lib=static=openal"),
 	}
 	println!("cargo::rustc-link-lib=static=fmt");
-	println!("cargo::rustc-link-lib=static=faac_drm");
+	println!("cargo::rustc-link-lib=static=faac");
 	println!("cargo::rustc-link-lib=static=faad");
 	println!("cargo::rustc-link-lib=static=FLAC");
 	println!("cargo::rustc-link-lib=static=id3tag");
@@ -210,7 +210,7 @@ fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 	emitSearchPath(buildDir.join("deps/substrate/impl"));
 	emitSearchPath(buildDir.join("deps/openal"));
 	emitSearchPath(buildDir.join("deps/fmt-11.1.1"));
-	emitSearchPath(buildDir.join("deps/faac"));
+	emitSearchPath(buildDir.join("deps/faac/libfaac"));
 	emitSearchPath(buildDir.join("deps/faad2/libfaad"));
 	emitSearchPath(buildDir.join("deps/flac-1.4.2/src/libFLAC"));
 	emitSearchPath(buildDir.join("deps/libid3tag"));
