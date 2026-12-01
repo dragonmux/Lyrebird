@@ -88,20 +88,24 @@ fn main()
 	let cxx = cxxBuild.get_compiler();
 
 	// If it's a GCC-like compiler
-	if cxx.is_like_gnu() {
+	if cxx.is_like_gnu()
+	{
 		// If possible, let's try and find Clang and use that
 		let pathResolver = PathResolver::new();
 		let clang = pathResolver.find("clang");
 		let clangpp = pathResolver.find("clang++");
 
 		// If we found clang(++), set  CC to use it
-		if let Some(clang) = clang && let Some(clangpp) = clangpp {
+		if let Some(clang) = clang && let Some(clangpp) = clangpp
+		{
 			unsafe
 			{
 				env::set_var("CC", clang);
 				env::set_var("CXX", clangpp);
 			}
-		} else {
+		}
+		else
+		{
 			// Turn LTO off, at least that way the build'll work
 			options.insert("b_lto", "false");
 		}

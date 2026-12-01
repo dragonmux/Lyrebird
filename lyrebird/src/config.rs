@@ -32,7 +32,7 @@ impl Config
 
 			return Ok(config);
 		}
-		
+
 		Ok(Self::default())
 	}
 
