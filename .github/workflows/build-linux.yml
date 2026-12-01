@@ -25,6 +25,7 @@ jobs:
         os:
           - {id: ubuntu-22.04, name: jammy}
           - {id: ubuntu-24.04, name: noble}
+          - {id: ubuntu-26.04, name: resolute}
       fail-fast: false
     steps:
       - name: Runtime environment
@@ -36,6 +37,7 @@ jobs:
           echo "GITHUB_WORKSPACE=`pwd`" >> $GITHUB_ENV
       - name: Install dependencies
         run: |
+          sudo apt-get update
           sudo apt-get install libpipewire-0.3-dev libdbus-1-dev libpulse-dev libasound2-dev
       - name: Checkout Lyrebird
         uses: actions/checkout@v5
