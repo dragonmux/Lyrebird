@@ -41,7 +41,7 @@ jobs:
         with:
           arch: x86_64
       - name: Checkout Lyrebird
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
           submodules: true
@@ -87,7 +87,7 @@ jobs:
         run: cargo llvm-cov --all-features --workspace --codecov --output-path codecov.json
       - name: Codecov
         if: success() && github.repository == 'dragonmux/Lyrebird'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: codecov.json
           fail_ci_if_error: true
@@ -98,7 +98,7 @@ jobs:
           cargo b -r
       - name: Upload build
         if: success() && github.event_name == 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lyrebird-${{ matrix.os }}-msvc
           path: |
@@ -144,8 +144,9 @@ jobs:
             echo "CC=clang" >> $GITHUB_ENV
             echo "CXX=clang++" >> $GITHUB_ENV
           fi
+          rm -f C:\\Strawberry\\c\\bin\\ccache.exe
       - name: Checkout bmputil
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
           submodules: true
@@ -179,7 +180,7 @@ jobs:
         run: cargo llvm-cov --all-features --workspace --codecov --output-path codecov.json
       - name: Codecov
         if: success() && github.repository == 'dragonmux/Lyrebird'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: codecov.json
           fail_ci_if_error: true
@@ -190,7 +191,7 @@ jobs:
           cargo b -r
       - name: Upload build
         if: success() && github.event_name == 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lyrebird-${{ matrix.os }}-${{ matrix.sys }}
           path: |
@@ -199,10 +200,11 @@ jobs:
           if-no-files-found: error
       - name: Upload failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ matrix.os }}-${{ matrix.sys }}
           path: |
             ${{ github.workspace }}/build/debug/build/libAudio/*/out/build/meson-logs/
+            ${{ github.workspace }}/build/debug/build/libAudio/*/out/build/build.ninja
             ${{ github.workspace }}/build/debug/build/libAudio/*/output
           retention-days: 5
