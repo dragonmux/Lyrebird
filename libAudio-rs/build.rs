@@ -137,9 +137,9 @@ fn main()
 	if targetOS != TargetOS::Unknown && targetArch != TargetArch::Unknown
 	{
 		let manifestPath = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-		let depsPath = manifestPath.join("clib/deps");
+		let depsPath = manifestPath.join("clib").join("deps");
 		let optimFROGPath = depsPath.join(format!("OptimFROG_{targetOS}_{targetArch}_5100/SDK/Library"));
-		emitSearchPath(optimFROGPath.clone());
+		emitSearchPath(&optimFROGPath);
 
 		// Now copy the library object to the build directory
 		let _ = match targetOS
@@ -210,30 +210,29 @@ fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 		println!("cargo::rustc-link-lib=OptimFROG");
 	}
 	// Output where to find all those moving pieces
-	emitSearchPath(buildDir.join("libAudio"));
-	emitSearchPath(buildDir.join("deps/substrate/impl"));
-	emitSearchPath(buildDir.join("deps/openal"));
-	emitSearchPath(buildDir.join("deps/fmt-11.1.1"));
-	emitSearchPath(buildDir.join("deps/faac/libfaac"));
-	emitSearchPath(buildDir.join("deps/faad2/libfaad"));
-	emitSearchPath(buildDir.join("deps/flac-1.4.2/src/libFLAC"));
-	emitSearchPath(buildDir.join("deps/libid3tag"));
-	emitSearchPath(buildDir.join("deps/libmad"));
-	emitSearchPath(buildDir.join("deps/lame-3.100/libmp3lame"));
-	emitSearchPath(buildDir.join("deps/libogg-1.3.5/src"));
-	emitSearchPath(buildDir.join("deps/libopusenc"));
-	emitSearchPath(buildDir.join("deps/libvorbis-1.3.7/lib"));
-	emitSearchPath(buildDir.join("deps/opus/src"));
-	emitSearchPath(buildDir.join("deps/opusfile"));
-	emitSearchPath(buildDir.join("deps/mp4v2"));
-	emitSearchPath(buildDir.join("deps/libmpc/common"));
-	emitSearchPath(buildDir.join("deps/libmpc/libmpcdec"));
-	emitSearchPath(buildDir.join("deps/wavpack"));
-	emitSearchPath(buildDir.join("deps/zlib-1.3.1"));
+	emitSearchPath(&buildDir.join("libAudio"));
+	emitSearchPath(&buildDir.join("deps/substrate/impl"));
+	emitSearchPath(&buildDir.join("deps/openal"));
+	emitSearchPath(&buildDir.join("deps/fmt-11.1.1"));
+	emitSearchPath(&buildDir.join("deps/faac/libfaac"));
+	emitSearchPath(&buildDir.join("deps/faad2/libfaad"));
+	emitSearchPath(&buildDir.join("deps/flac-1.4.2/src/libFLAC"));
+	emitSearchPath(&buildDir.join("deps/libid3tag"));
+	emitSearchPath(&buildDir.join("deps/libmad"));
+	emitSearchPath(&buildDir.join("deps/lame-3.100/libmp3lame"));
+	emitSearchPath(&buildDir.join("deps/libogg-1.3.5/src"));
+	emitSearchPath(&buildDir.join("deps/libopusenc"));
+	emitSearchPath(&buildDir.join("deps/libvorbis-1.3.7/lib"));
+	emitSearchPath(&buildDir.join("deps/opus/src"));
+	emitSearchPath(&buildDir.join("deps/opusfile"));
+	emitSearchPath(&buildDir.join("deps/mp4v2"));
+	emitSearchPath(&buildDir.join("deps/libmpc/common"));
+	emitSearchPath(&buildDir.join("deps/libmpc/libmpcdec"));
+	emitSearchPath(&buildDir.join("deps/wavpack"));
+	emitSearchPath(&buildDir.join("deps/zlib-1.3.1"));
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "this should take &Path, but it's easier this way")]
-fn emitSearchPath(path: PathBuf)
+fn emitSearchPath(path: &Path)
 {
 	println!("cargo::rustc-link-search=native={}", path.to_str().unwrap());
 }
