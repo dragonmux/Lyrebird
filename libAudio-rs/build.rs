@@ -154,6 +154,12 @@ fn main()
 				optimFROGPath.join("libOptimFROG.0.dylib"),
 				buildPath.parent().unwrap().join("libOptimFROG.0.dylib"),
 			),
+			// Or in the case of windows, the .lib so it can be seen properly by GCC/Clang
+			TargetOS::Windows => fs::copy
+			(
+				optimFROGPath.join("OptimFROG.lib"),
+				optimFROGPath.join("libOptimFROG.a"),
+			),
 			_ => Ok(0),
 		}.unwrap();
 	}
@@ -207,7 +213,7 @@ fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 	// Only include OptimFROG if it's an OS and architecture it can be used on
 	if targetOS != TargetOS::Unknown && targetArch != TargetArch::Unknown
 	{
-		println!("cargo::rustc-link-lib=OptimFROG");
+		println!("cargo::rustc-link-lib=dylib=OptimFROG");
 	}
 	// Output where to find all those moving pieces
 	emitSearchPath(&buildDir.join("libAudio"));
