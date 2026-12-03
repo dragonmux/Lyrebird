@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::env;
 use std::ffi::OsStr;
-use std::fmt::Display;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,13 +16,6 @@ enum TargetOS
 	Linux,
 	Windows,
 	MacOS,
-	Unknown
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum TargetArch
-{
-	AMD64,
 	Unknown
 }
 
@@ -116,10 +108,9 @@ fn main()
 
 	// Convert the target OS and architecture values into enum values
 	let targetOS = TargetOS::from(env::var("CARGO_CFG_TARGET_OS").unwrap().as_str());
-	let targetArch = TargetArch::from(env::var("CARGO_CFG_TARGET_ARCH").unwrap().as_str());
 
 	// Tell Cargo how/where to find the build results
-	emitLinkOptions(buildPath.as_path(), targetOS, targetArch);
+	emitLinkOptions(buildPath.as_path(), targetOS);
 	// Tell Cargo what constitutes a need to re-run
 	println!("cargo::rerun-if-changed=build.rs");
 	println!("cargo::rerun-if-changed=clib");
@@ -133,37 +124,6 @@ fn main()
 	// Ask Meson to run the build
 	meson::build("clib", buildDir, config);
 
-	// Figure out which version of OptimFROG to use (if any) and put it onto the search path
-	if targetOS != TargetOS::Unknown && targetArch != TargetArch::Unknown
-	{
-		let manifestPath = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-		let depsPath = manifestPath.join("clib").join("deps");
-		let optimFROGPath = depsPath.join(format!("OptimFROG_{targetOS}_{targetArch}_5100/SDK/Library"));
-		emitSearchPath(&optimFROGPath);
-
-		// Now copy the library object to the build directory
-		let _ = match targetOS
-		{
-			TargetOS::Linux => fs::copy
-			(
-				optimFROGPath.join("libOptimFROG.so.0"),
-				buildPath.parent().unwrap().join("libOptimFROG.so.0"),
-			),
-			TargetOS::MacOS => fs::copy
-			(
-				optimFROGPath.join("libOptimFROG.0.dylib"),
-				buildPath.parent().unwrap().join("libOptimFROG.0.dylib"),
-			),
-			// Or in the case of windows, the .lib so it can be seen properly by GCC/Clang
-			TargetOS::Windows => fs::copy
-			(
-				optimFROGPath.join("OptimFROG.lib"),
-				optimFROGPath.join("libOptimFROG.a"),
-			),
-			_ => Ok(0),
-		}.unwrap();
-	}
-
 	// Copy libmpc's common library so we can make proper use of it (OpenAL has one too and that shadows this)
 	let _ = fs::copy
 	(
@@ -172,7 +132,7 @@ fn main()
 	).unwrap();
 }
 
-fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
+fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS)
 {
 	// Output link libraries needed to make things happy and work
 	println!("cargo::rustc-link-lib=static=AudioCxx");
@@ -210,11 +170,6 @@ fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 	println!("cargo::rustc-link-lib=static=mpccommon");
 	println!("cargo::rustc-link-lib=static=wavpack");
 	println!("cargo::rustc-link-lib=static=z");
-	// Only include OptimFROG if it's an OS and architecture it can be used on
-	if targetOS != TargetOS::Unknown && targetArch != TargetArch::Unknown
-	{
-		println!("cargo::rustc-link-lib=dylib=OptimFROG");
-	}
 	// Output where to find all those moving pieces
 	emitSearchPath(&buildDir.join("libAudio"));
 	emitSearchPath(&buildDir.join("deps/substrate/impl"));
@@ -254,59 +209,5 @@ impl From<&str> for TargetOS
 			"windows" => TargetOS::Windows,
 			_ => TargetOS::Unknown,
 		}
-	}
-}
-
-impl Into<&'static str> for &TargetOS
-{
-	fn into(self) -> &'static str
-	{
-		match self
-		{
-			TargetOS::Linux => "Linux",
-			TargetOS::MacOS => "OSX",
-			TargetOS::Windows => "Win",
-			_ => panic!("Unable to build and link with OptimFROG on this OS"),
-		}
-	}
-}
-
-impl Display for TargetOS
-{
-	fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result
-	{
-		fmt.write_str(self.into())
-	}
-}
-
-impl From<&str> for TargetArch
-{
-	fn from(value: &str) -> Self
-	{
-		match value
-		{
-			"x86_64" => TargetArch::AMD64,
-			_ => TargetArch::Unknown,
-		}
-	}
-}
-
-impl Into<&'static str> for &TargetArch
-{
-	fn into(self) -> &'static str
-	{
-		match self
-		{
-			TargetArch::AMD64 => "x64",
-			_ => panic!("Unable to build and link with OptimFROG on this CPU architecture"),
-		}
-	}
-}
-
-impl Display for TargetArch
-{
-	fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result
-	{
-		fmt.write_str(self.into())
 	}
 }
