@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::env;
 use std::ffi::OsStr;
-use std::fmt::Display;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,13 +16,6 @@ enum TargetOS
 	Linux,
 	Windows,
 	MacOS,
-	Unknown
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum TargetArch
-{
-	AMD64,
 	Unknown
 }
 
@@ -88,20 +80,24 @@ fn main()
 	let cxx = cxxBuild.get_compiler();
 
 	// If it's a GCC-like compiler
-	if cxx.is_like_gnu() {
+	if cxx.is_like_gnu()
+	{
 		// If possible, let's try and find Clang and use that
 		let pathResolver = PathResolver::new();
 		let clang = pathResolver.find("clang");
 		let clangpp = pathResolver.find("clang++");
 
 		// If we found clang(++), set  CC to use it
-		if let Some(clang) = clang && let Some(clangpp) = clangpp {
+		if let Some(clang) = clang && let Some(clangpp) = clangpp
+		{
 			unsafe
 			{
 				env::set_var("CC", clang);
 				env::set_var("CXX", clangpp);
 			}
-		} else {
+		}
+		else
+		{
 			// Turn LTO off, at least that way the build'll work
 			options.insert("b_lto", "false");
 		}
@@ -112,10 +108,9 @@ fn main()
 
 	// Convert the target OS and architecture values into enum values
 	let targetOS = TargetOS::from(env::var("CARGO_CFG_TARGET_OS").unwrap().as_str());
-	let targetArch = TargetArch::from(env::var("CARGO_CFG_TARGET_ARCH").unwrap().as_str());
 
 	// Tell Cargo how/where to find the build results
-	emitLinkOptions(buildPath.as_path(), targetOS, targetArch);
+	emitLinkOptions(buildPath.as_path(), targetOS);
 	// Tell Cargo what constitutes a need to re-run
 	println!("cargo::rerun-if-changed=build.rs");
 	println!("cargo::rerun-if-changed=clib");
@@ -126,33 +121,13 @@ fn main()
 		.file("dummy.cxx")
 		.compile("dummy");
 
+	// Check to see if this should be a build for tests
+	if env::var("CARGO_CFG_TEST") != Err(env::VarError::NotPresent) {
+		unsafe { env::set_var("RUSTFLAGS", "--test") };
+	}
+
 	// Ask Meson to run the build
 	meson::build("clib", buildDir, config);
-
-	// Figure out which version of OptimFROG to use (if any) and put it onto the search path
-	if targetOS != TargetOS::Unknown && targetArch != TargetArch::Unknown
-	{
-		let manifestPath = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-		let depsPath = manifestPath.join("clib/deps");
-		let optimFROGPath = depsPath.join(format!("OptimFROG_{targetOS}_{targetArch}_5100/SDK/Library"));
-		emitSearchPath(optimFROGPath.clone());
-
-		// Now copy the library object to the build directory
-		let _ = match targetOS
-		{
-			TargetOS::Linux => fs::copy
-			(
-				optimFROGPath.join("libOptimFROG.so.0"),
-				buildPath.parent().unwrap().join("libOptimFROG.so.0"),
-			),
-			TargetOS::MacOS => fs::copy
-			(
-				optimFROGPath.join("libOptimFROG.0.dylib"),
-				buildPath.parent().unwrap().join("libOptimFROG.0.dylib"),
-			),
-			_ => Ok(0),
-		}.unwrap();
-	}
 
 	// Copy libmpc's common library so we can make proper use of it (OpenAL has one too and that shadows this)
 	let _ = fs::copy
@@ -162,7 +137,7 @@ fn main()
 	).unwrap();
 }
 
-fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
+fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS)
 {
 	// Output link libraries needed to make things happy and work
 	println!("cargo::rustc-link-lib=static=AudioCxx");
@@ -182,7 +157,7 @@ fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 		_ => println!("cargo::rustc-link-lib=static=openal"),
 	}
 	println!("cargo::rustc-link-lib=static=fmt");
-	println!("cargo::rustc-link-lib=static=faac_drm");
+	println!("cargo::rustc-link-lib=static=faac");
 	println!("cargo::rustc-link-lib=static=faad");
 	println!("cargo::rustc-link-lib=static=FLAC");
 	println!("cargo::rustc-link-lib=static=id3tag");
@@ -200,36 +175,30 @@ fn emitLinkOptions(buildDir: &Path, targetOS: TargetOS, targetArch: TargetArch)
 	println!("cargo::rustc-link-lib=static=mpccommon");
 	println!("cargo::rustc-link-lib=static=wavpack");
 	println!("cargo::rustc-link-lib=static=z");
-	// Only include OptimFROG if it's an OS and architecture it can be used on
-	if targetOS != TargetOS::Unknown && targetArch != TargetArch::Unknown
-	{
-		println!("cargo::rustc-link-lib=OptimFROG");
-	}
 	// Output where to find all those moving pieces
-	emitSearchPath(buildDir.join("libAudio"));
-	emitSearchPath(buildDir.join("deps/substrate/impl"));
-	emitSearchPath(buildDir.join("deps/openal"));
-	emitSearchPath(buildDir.join("deps/fmt-11.1.1"));
-	emitSearchPath(buildDir.join("deps/faac"));
-	emitSearchPath(buildDir.join("deps/faad2/libfaad"));
-	emitSearchPath(buildDir.join("deps/flac-1.4.2/src/libFLAC"));
-	emitSearchPath(buildDir.join("deps/libid3tag"));
-	emitSearchPath(buildDir.join("deps/libmad"));
-	emitSearchPath(buildDir.join("deps/lame-3.100/libmp3lame"));
-	emitSearchPath(buildDir.join("deps/libogg-1.3.5/src"));
-	emitSearchPath(buildDir.join("deps/libopusenc"));
-	emitSearchPath(buildDir.join("deps/libvorbis-1.3.7/lib"));
-	emitSearchPath(buildDir.join("deps/opus/src"));
-	emitSearchPath(buildDir.join("deps/opusfile"));
-	emitSearchPath(buildDir.join("deps/mp4v2"));
-	emitSearchPath(buildDir.join("deps/libmpc/common"));
-	emitSearchPath(buildDir.join("deps/libmpc/libmpcdec"));
-	emitSearchPath(buildDir.join("deps/wavpack"));
-	emitSearchPath(buildDir.join("deps/zlib-1.3.1"));
+	emitSearchPath(&buildDir.join("libAudio"));
+	emitSearchPath(&buildDir.join("deps/substrate/impl"));
+	emitSearchPath(&buildDir.join("deps/openal"));
+	emitSearchPath(&buildDir.join("deps/fmt-11.1.1"));
+	emitSearchPath(&buildDir.join("deps/faac/libfaac"));
+	emitSearchPath(&buildDir.join("deps/faad2/libfaad"));
+	emitSearchPath(&buildDir.join("deps/flac-1.4.2/src/libFLAC"));
+	emitSearchPath(&buildDir.join("deps/libid3tag"));
+	emitSearchPath(&buildDir.join("deps/libmad"));
+	emitSearchPath(&buildDir.join("deps/lame-3.100/libmp3lame"));
+	emitSearchPath(&buildDir.join("deps/libogg-1.3.5/src"));
+	emitSearchPath(&buildDir.join("deps/libopusenc"));
+	emitSearchPath(&buildDir.join("deps/libvorbis-1.3.7/lib"));
+	emitSearchPath(&buildDir.join("deps/opus/src"));
+	emitSearchPath(&buildDir.join("deps/opusfile"));
+	emitSearchPath(&buildDir.join("deps/mp4v2"));
+	emitSearchPath(&buildDir.join("deps/libmpc/common"));
+	emitSearchPath(&buildDir.join("deps/libmpc/libmpcdec"));
+	emitSearchPath(&buildDir.join("deps/wavpack"));
+	emitSearchPath(&buildDir.join("deps/zlib-1.3.1"));
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "this should take &Path, but it's easier this way")]
-fn emitSearchPath(path: PathBuf)
+fn emitSearchPath(path: &Path)
 {
 	println!("cargo::rustc-link-search=native={}", path.to_str().unwrap());
 }
@@ -245,59 +214,5 @@ impl From<&str> for TargetOS
 			"windows" => TargetOS::Windows,
 			_ => TargetOS::Unknown,
 		}
-	}
-}
-
-impl Into<&'static str> for &TargetOS
-{
-	fn into(self) -> &'static str
-	{
-		match self
-		{
-			TargetOS::Linux => "Linux",
-			TargetOS::MacOS => "OSX",
-			TargetOS::Windows => "Win",
-			_ => panic!("Unable to build and link with OptimFROG on this OS"),
-		}
-	}
-}
-
-impl Display for TargetOS
-{
-	fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result
-	{
-		fmt.write_str(self.into())
-	}
-}
-
-impl From<&str> for TargetArch
-{
-	fn from(value: &str) -> Self
-	{
-		match value
-		{
-			"x86_64" => TargetArch::AMD64,
-			_ => TargetArch::Unknown,
-		}
-	}
-}
-
-impl Into<&'static str> for &TargetArch
-{
-	fn into(self) -> &'static str
-	{
-		match self
-		{
-			TargetArch::AMD64 => "x64",
-			_ => panic!("Unable to build and link with OptimFROG on this CPU architecture"),
-		}
-	}
-}
-
-impl Display for TargetArch
-{
-	fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result
-	{
-		fmt.write_str(self.into())
 	}
 }

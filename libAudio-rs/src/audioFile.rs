@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
-use std::{ffi::CString, os::{raw::c_void, unix::ffi::OsStrExt}, path::{Path, PathBuf}, ptr::NonNull};
+use std::ffi::CString;
+use std::os::raw::c_void;
+use std::path::{Path, PathBuf};
+use std::ptr::NonNull;
 
 use crate::{fileInfo::FileInfo, AudioType};
 use crate::bindings::
@@ -20,7 +23,7 @@ impl AudioFile
 	pub fn readFile(path: &Path) -> Option<AudioFile>
 	{
 		let fileName = path.to_path_buf();
-		let fileName = fileName.as_os_str().as_bytes();
+		let fileName = fileName.as_os_str().as_encoded_bytes();
 		let fileName = CString::new(fileName).ok()?;
 
 		let file = unsafe { audioOpenR(fileName.as_ptr()) };
@@ -36,7 +39,7 @@ impl AudioFile
 	pub fn writeFile(path: &Path, format: AudioType) -> Option<AudioFile>
 	{
 		let fileName = path.to_path_buf();
-		let fileName = fileName.as_os_str().as_bytes();
+		let fileName = fileName.as_os_str().as_encoded_bytes();
 		let fileName = CString::new(fileName).ok()?;
 
 		let file = unsafe { audioOpenW(fileName.as_ptr(), format) };
@@ -52,7 +55,7 @@ impl AudioFile
 	pub fn isAudio(path: &Path) -> bool
 	{
 		let fileName = path.to_path_buf();
-		let fileName = fileName.as_os_str().as_bytes();
+		let fileName = fileName.as_os_str().as_encoded_bytes();
 		let fileName = CString::new(fileName);
 		fileName.map_or_else(|_| false, |fileName| unsafe { isAudio(fileName.as_ptr()) })
 	}

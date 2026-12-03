@@ -25,6 +25,7 @@ jobs:
         os:
           - {id: ubuntu-22.04, name: jammy}
           - {id: ubuntu-24.04, name: noble}
+          - {id: ubuntu-26.04, name: resolute}
       fail-fast: false
     steps:
       - name: Runtime environment
@@ -36,9 +37,10 @@ jobs:
           echo "GITHUB_WORKSPACE=`pwd`" >> $GITHUB_ENV
       - name: Install dependencies
         run: |
+          sudo apt-get update
           sudo apt-get install libpipewire-0.3-dev libdbus-1-dev libpulse-dev libasound2-dev
       - name: Checkout Lyrebird
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
           submodules: true
@@ -72,7 +74,7 @@ jobs:
         run: cargo llvm-cov --all-features --workspace --codecov --output-path codecov.json
       - name: Codecov
         if: success() && github.repository == 'dragonmux/Lyrebird'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: codecov.json
           fail_ci_if_error: true
@@ -83,7 +85,7 @@ jobs:
           cargo b -r
       - name: Upload build
         if: success() && github.event_name == 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lyrebird-${{ matrix.os.id }}
           path: |
