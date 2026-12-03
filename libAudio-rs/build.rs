@@ -121,6 +121,11 @@ fn main()
 		.file("dummy.cxx")
 		.compile("dummy");
 
+	// Check to see if this should be a build for tests
+	if env::var("CARGO_CFG_TEST") != Err(env::VarError::NotPresent) {
+		unsafe { env::set_var("RUSTFLAGS", "--test") };
+	}
+
 	// Ask Meson to run the build
 	meson::build("clib", buildDir, config);
 
